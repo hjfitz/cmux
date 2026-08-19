@@ -52,6 +52,8 @@ cmux attach api          # attach focused on one
 cmux rename api checkout # rename one (names and claude titles both resolve)
 cmux kill api            # terminate one (or remove an exited one)
 cmux kill-server         # stop everything
+cmux restore             # after a daemon restart: rebuild every window and
+                         # split, resuming each claude via --resume
 cmux attach --raw        # raw passthrough escape hatch (no sidebar)
 ```
 
@@ -133,9 +135,12 @@ stacks). Look there first when anything misbehaves.
 ## Notes
 
 - The daemon is the durability boundary: if it dies, its instances die with
-  it (their PTYs close) — the same trade tmux makes. Daemon goroutines are
-  panic-guarded so one broken instance or connection can't take the rest
-  down.
+  it (their PTYs close) — the same trade tmux makes. The escape hatch is
+  `cmux restore`: the daemon continuously snapshots windows, layouts, and
+  each pane's claude session id to the state dir, and a fresh daemon can
+  rebuild the whole arrangement with `claude --resume` per pane. Daemon
+  goroutines are panic-guarded so one broken instance or connection can't
+  take the rest down.
 - A client that falls behind under heavy output stales briefly and is healed
   with a fresh snapshot — it is never disconnected for being slow.
 - One attached client at a time; a new attach evicts the old (tmux-style

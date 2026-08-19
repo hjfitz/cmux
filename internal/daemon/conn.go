@@ -214,6 +214,8 @@ func (c *conn) handle() {
 			if err := c.s.layoutOp(c, op); err != nil {
 				c.sendError(err.Error())
 			}
+		case proto.TRestoreReq:
+			c.sendJSON(proto.TRestoreResp, c.s.restore())
 		case proto.TInput:
 			c.s.input(c, payload)
 		case proto.TDetach:

@@ -153,6 +153,7 @@ func (s *Server) layoutOp(c *conn, op proto.LayoutOp) error {
 		s.mu.Unlock()
 		if changed {
 			s.pushLayout()
+			s.markStateDirty()
 		}
 		return nil
 
@@ -160,6 +161,7 @@ func (s *Server) layoutOp(c *conn, op proto.LayoutOp) error {
 		w.zoomed = !w.zoomed && countPanes(w.root) > 1
 		s.mu.Unlock()
 		s.pushLayout()
+		s.markStateDirty()
 		return nil
 
 	default:

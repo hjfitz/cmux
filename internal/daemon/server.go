@@ -51,6 +51,7 @@ type Options struct {
 	SessionsDir     string // Claude Code registry dir; empty = default location
 	ProjectsDir     string // Claude Code transcript tree; empty = default location
 	HooksConfigPath string // empty = exec hooks disabled
+	StateFile       string // window/session snapshot for restore; empty = disabled
 	UsageFetcher    *usage.Fetcher
 	DisableUsage    bool // no usage polling at all (tests must set this)
 	Logger          *log.Logger
@@ -66,6 +67,7 @@ type managed struct {
 	name         string
 	nameExplicit bool
 	windowID     string
+	args         []string // extra claude args the pane was spawned with
 
 	// Claude registry enrichment + the last event-taxonomy status published
 	// for this instance. Guarded by Server.mu.
@@ -88,17 +90,18 @@ type managed struct {
 }
 
 type Server struct {
-	opts      Options
-	version   string
-	ln        net.Listener
-	eventsLn  net.Listener
-	lockFile  *os.File
-	logger    *log.Logger
-	damage    chan string
-	done      chan struct{}
-	bus       *bus.Bus
-	hooksRun  *hooks.Runner
-	startedAt time.Time
+	opts       Options
+	version    string
+	ln         net.Listener
+	eventsLn   net.Listener
+	lockFile   *os.File
+	logger     *log.Logger
+	damage     chan string
+	stateDirty chan struct{}
+	done       chan struct{}
+	bus        *bus.Bus
+	hooksRun   *hooks.Runner
+	startedAt  time.Time
 
 	mu           sync.Mutex
 	instances    map[string]*managed
@@ -115,6 +118,7 @@ type Server struct {
 	paneCols     int
 	paneRows     int
 	usage        *proto.UsageInfo
+	restorable   []savedWindow // previous daemon's snapshot, held for restore
 	closing      bool
 }
 
@@ -164,21 +168,22 @@ func New(opts Options) (*Server, error) {
 	}
 
 	s := &Server{
-		opts:      opts,
-		version:   opts.Version,
-		ln:        ln,
-		eventsLn:  eventsLn,
-		lockFile:  lock,
-		logger:    logger,
-		damage:    make(chan string, 1024),
-		done:      make(chan struct{}),
-		bus:       bus.New(),
-		startedAt: time.Now(),
-		instances: make(map[string]*managed),
-		windows:   make(map[string]*window),
-		visible:   make(map[string]bool),
-		paneCols:  80,
-		paneRows:  24,
+		opts:       opts,
+		version:    opts.Version,
+		ln:         ln,
+		eventsLn:   eventsLn,
+		lockFile:   lock,
+		logger:     logger,
+		damage:     make(chan string, 1024),
+		stateDirty: make(chan struct{}, 1),
+		done:       make(chan struct{}),
+		bus:        bus.New(),
+		startedAt:  time.Now(),
+		instances:  make(map[string]*managed),
+		windows:    make(map[string]*window),
+		visible:    make(map[string]bool),
+		paneCols:   80,
+		paneRows:   24,
 	}
 
 	if opts.HooksConfigPath != "" {
@@ -212,6 +217,10 @@ func New(opts Options) (*Server, error) {
 	})
 	go s.guard("events-accept", s.serveEvents)
 	go s.guardLoop("broadcaster", s.broadcaster)
+	s.mu.Lock()
+	s.restorable = loadRestorable(opts.StateFile)
+	s.mu.Unlock()
+	go s.guardLoop("state-saver", s.stateSaver)
 
 	if !opts.DisableUsage && os.Getenv("CMUX_NO_USAGE") == "" {
 		fetcher := opts.UsageFetcher
@@ -381,6 +390,7 @@ func (s *Server) newPane(req proto.NewReq) proto.NewResp {
 		inst:         inst,
 		name:         inst.Name,
 		nameExplicit: req.Name != "",
+		args:         req.Args,
 		emu:          vtadapter.New(cols, rows),
 		eventStatus:  events.StatusBusy,
 	}
@@ -1020,6 +1030,10 @@ func (s *Server) sendPreview(c *conn, m *managed) {
 // pushState sends the instance table to a rendered-mode client (the sidebar
 // data source).
 func (s *Server) pushState() {
+	// Every state-changing path funnels through here, so it doubles as the
+	// snapshot trigger (persisting works detached too).
+	s.markStateDirty()
+
 	s.mu.Lock()
 	c := s.attached
 	mode := s.attachMode

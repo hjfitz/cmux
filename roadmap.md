@@ -12,12 +12,11 @@ Running list of ideas and deferred work, roughly ordered.
   (survives detach); the window list rolls panes up (`⊞N`, worst-status
   glyph); split panes are ephemeral on exit (collapse+reap), a window's
   last pane lingers as done.
-- **Restore across daemon restarts** — the daemon is the durability
-  boundary, so every cmux upgrade kills the hosted claudes. But each pane's
-  claude `sessionId` is already tracked: snapshot windows/layout/cwd/
-  sessionIds to a state file continuously, and `cmux restore` (or
-  attach-time offer) recreates the whole arrangement with
-  `claude --resume <sessionId>` per pane. Upgrades stop costing context.
+- ~~Restore across daemon restarts~~ — done: continuous debounced snapshot
+  (windows/layout/names/cwds/args/sessionIds) to state.json; a fresh daemon
+  holds the pre-restart snapshot in memory and `cmux restore` rebuilds
+  everything with `claude --resume <sessionId>` per pane (empty-daemon
+  guard; panes without a recorded session respawn fresh).
 - **Scrollback** — `C-a [` tmux-style: freeze the focused pane, PgUp/PgDn/
   j/k through x/vt's Scrollback, `q`/Esc back to live. Needs a `scroll`
   protocol message pair. Search (`/`) and copy-mode selection later.

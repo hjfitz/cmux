@@ -46,6 +46,8 @@ const (
 	TLayoutOp   // JSON LayoutOp: split / focus_dir / resize / zoom
 	TLayout     // JSON Layout: the focused window's tiles + dividers
 	TTile       // binary: uint16 BE header len + JSON TileHdr + rows blob
+	TRestoreReq
+	TRestoreResp
 )
 
 func (t FrameType) String() string {
@@ -63,6 +65,7 @@ func (t FrameType) String() string {
 		TRenameReq: "rename_req", TRenameResp: "rename_resp",
 		TRows: "rows", TPreviewReq: "preview_req", TPreview: "preview",
 		TLayoutOp: "layout_op", TLayout: "layout", TTile: "tile",
+		TRestoreReq: "restore_req", TRestoreResp: "restore_resp",
 	}
 	if n, ok := names[t]; ok {
 		return n

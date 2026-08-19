@@ -191,6 +191,30 @@ func Rename(version, target, newName string) error {
 	return nil
 }
 
+// Restore rebuilds the previous daemon's windows (claude sessions resumed
+// via --resume) and attaches.
+func Restore(version string) error {
+	dir, err := runtimeDir()
+	if err != nil {
+		return err
+	}
+	c, err := EnsureDaemon(dir, version)
+	if err != nil {
+		return err
+	}
+	var resp proto.RestoreResp
+	if err := c.Request(proto.TRestoreReq, struct{}{}, proto.TRestoreResp, &resp); err != nil {
+		c.Close()
+		return err
+	}
+	if resp.Error != "" {
+		c.Close()
+		return fmt.Errorf("%s", resp.Error)
+	}
+	fmt.Printf("restored %d window(s)\n", resp.Restored)
+	return attachTUI(c, "")
+}
+
 // KillServer stops the daemon (and with it, every instance).
 func KillServer(version string) error {
 	dir, err := runtimeDir()

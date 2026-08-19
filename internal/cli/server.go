@@ -7,6 +7,7 @@ import (
 	"log"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 
 	"github.com/hjfitz/cmux/internal/bridge"
@@ -27,7 +28,11 @@ func Server(version string) error {
 		hooksPath = ""
 	}
 
-	s, err := daemon.New(daemon.Options{Version: version, HooksConfigPath: hooksPath})
+	stateFile := ""
+	if stateDir, err := paths.StateDir(); err == nil {
+		stateFile = filepath.Join(stateDir, "state.json")
+	}
+	s, err := daemon.New(daemon.Options{Version: version, HooksConfigPath: hooksPath, StateFile: stateFile})
 	if err != nil {
 		if errors.Is(err, daemon.ErrAlreadyRunning) {
 			fmt.Println("cmux daemon already running")

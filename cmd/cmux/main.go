@@ -33,7 +33,9 @@ COMMANDS
   ls                      list instances with status, uptime, pid, cwd
   rename <name> <new>     rename an instance (also: r in the sidebar)
   kill <name>             terminate an instance / remove an exited one
-  kill-server             stop the daemon and every instance it hosts
+  restore                 rebuild the previous daemon's windows and splits,
+                          resuming each pane's claude session (--resume)
+  kill-server             stop the daemon and every window it hosts
   server                  run the daemon in the foreground (debugging)
   gnome-bridge            mirror state onto the session D-Bus for the GNOME
                           Shell extension (usually a systemd user service)
@@ -103,6 +105,8 @@ func main() {
 			os.Exit(2)
 		}
 		err = cli.Rename(version, args[0], args[1])
+	case "restore":
+		err = cli.Restore(version)
 	case "kill-server":
 		err = cli.KillServer(version)
 	case "server":

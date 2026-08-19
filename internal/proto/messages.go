@@ -185,3 +185,10 @@ type ErrorMsg struct {
 	Code string `json:"code,omitempty"`
 	Msg  string `json:"msg"`
 }
+
+// RestoreResp reports a `cmux restore`: how many windows were rebuilt from
+// the previous daemon's snapshot.
+type RestoreResp struct {
+	Restored int    `json:"restored"`
+	Error    string `json:"error,omitempty"`
+}
