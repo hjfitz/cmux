@@ -406,8 +406,14 @@ func (m *Model) updateCommand(cmd byte) (tea.Model, tea.Cmd) {
 		_ = m.conn.WriteJSON(proto.TDetach, struct{}{})
 		m.detachReason = "detached"
 		return m, tea.Quit
-	case 'c', 0x03, 'n': // C-c and legacy n
+	case 'c', 0x03: // C-c, like tmux new-window
 		_ = m.conn.WriteJSON(proto.TNewReq, proto.NewReq{Cwd: m.cwd})
+	case 'N': // shift-n: a plain terminal window instead of claude
+		_ = m.conn.WriteJSON(proto.TNewReq, proto.NewReq{Cwd: m.cwd, Shell: true})
+	case 'n':
+		m.cycleWindow(1)
+	case 'p':
+		m.cycleWindow(-1)
 	case '-', 0x04: // C-d
 		m.layoutOp("split", "v", 0)
 	case '|', 0x06: // C-f
@@ -445,6 +451,29 @@ func (m *Model) updateCommand(cmd byte) (tea.Model, tea.Cmd) {
 
 func (m *Model) focusWindow(w proto.WindowInfo) {
 	_ = m.conn.WriteJSON(proto.TFocus, proto.Focus{Target: w.ID})
+}
+
+// cycleWindow moves to the next/previous window in list order, wrapping.
+func (m *Model) cycleWindow(delta int) {
+	if len(m.windows) < 2 {
+		return
+	}
+	m.focusWindow(m.windows[m.nextWindowIndex(delta)])
+}
+
+func (m *Model) nextWindowIndex(delta int) int {
+	n := len(m.windows)
+	if n == 0 {
+		return 0
+	}
+	cur := 0
+	for i, w := range m.windows {
+		if w.Focused {
+			cur = i
+			break
+		}
+	}
+	return (cur + delta + n) % n
 }
 
 func (m *Model) updateSidebarKey(msg SidebarKeyMsg) {

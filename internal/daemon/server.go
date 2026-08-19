@@ -68,6 +68,7 @@ type managed struct {
 	nameExplicit bool
 	windowID     string
 	args         []string // extra claude args the pane was spawned with
+	shell        bool     // hosts $SHELL instead of claude
 
 	// Claude registry enrichment + the last event-taxonomy status published
 	// for this instance. Guarded by Server.mu.
@@ -251,6 +252,13 @@ func (s *Server) ReloadHooks() {
 
 func (s *Server) logf(format string, args ...any) { s.logger.Printf(format, args...) }
 
+func shellBin() string {
+	if sh := os.Getenv("SHELL"); sh != "" {
+		return sh
+	}
+	return "/bin/sh"
+}
+
 // guard runs fn, converting a panic into a logged stack trace: one broken
 // instance or connection must never take down the daemon and every hosted
 // claude with it. Reports whether fn panicked.
@@ -374,10 +382,16 @@ func (s *Server) newPane(req proto.NewReq) proto.NewResp {
 	cols, rows := s.paneCols, s.paneRows
 	s.mu.Unlock()
 
+	bin := s.opts.ClaudeBin
+	status := events.StatusBusy
+	if req.Shell {
+		bin = shellBin()
+		status = events.StatusIdle // a shell isn't "working" the way claude is
+	}
 	inst, err := instance.Spawn(instance.SpawnOptions{
 		Name: name,
 		Cwd:  req.Cwd,
-		Bin:  s.opts.ClaudeBin,
+		Bin:  bin,
 		Args: req.Args,
 		Cols: cols,
 		Rows: rows,
@@ -391,8 +405,9 @@ func (s *Server) newPane(req proto.NewReq) proto.NewResp {
 		name:         inst.Name,
 		nameExplicit: req.Name != "",
 		args:         req.Args,
+		shell:        req.Shell,
 		emu:          vtadapter.New(cols, rows),
-		eventStatus:  events.StatusBusy,
+		eventStatus:  status,
 	}
 	s.mu.Lock()
 	s.instances[inst.ID] = m
@@ -626,6 +641,10 @@ func (s *Server) listLocked() []proto.InstanceInfo {
 
 func (s *Server) infoLocked(m *managed) proto.InstanceInfo {
 	st, code := m.inst.State()
+	claudeStatus := m.claudeStatus
+	if m.shell && claudeStatus == "" {
+		claudeStatus = "shell"
+	}
 	info := proto.InstanceInfo{
 		ID:           m.inst.ID,
 		Name:         m.name,
@@ -634,7 +653,7 @@ func (s *Server) infoLocked(m *managed) proto.InstanceInfo {
 		Cwd:          m.inst.Cwd,
 		Pid:          m.inst.Pid(),
 		Status:       "running",
-		ClaudeStatus: m.claudeStatus,
+		ClaudeStatus: claudeStatus,
 		WaitingFor:   m.waitingFor,
 		SessionID:    m.sessionID,
 		StartedAt:    m.inst.StartedAt,

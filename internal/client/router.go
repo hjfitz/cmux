@@ -148,7 +148,7 @@ func (r *Router) process(in []byte) bool {
 					return false
 				}
 				r.SetMode(ModeSidebar)
-			case 'd', 'z', 'n', 'r', 'c', 0x03, // window/detach/zoom/repaint
+			case 'd', 'z', 'n', 'p', 'N', 'r', 'c', 0x03, // window cycle/new/detach/zoom/repaint
 				'-', '|', 0x04, 0x06, // splits (C-d, C-f)
 				'h', 'j', 'k', 'l', 0x08, 0x0a, 0x0b, 0x0c, // pane focus
 				0x11, 0x17, 0x05, 0x12, // resize (C-q/C-w/C-e/C-r)

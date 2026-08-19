@@ -8,9 +8,10 @@ type Hello struct {
 }
 
 type NewReq struct {
-	Name string   `json:"name,omitempty"`
-	Cwd  string   `json:"cwd,omitempty"`
-	Args []string `json:"args,omitempty"`
+	Name  string   `json:"name,omitempty"`
+	Cwd   string   `json:"cwd,omitempty"`
+	Args  []string `json:"args,omitempty"`
+	Shell bool     `json:"shell,omitempty"` // host $SHELL instead of claude
 }
 
 type NewResp struct {

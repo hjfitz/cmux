@@ -27,6 +27,7 @@ type savedPane struct {
 	Cwd       string   `json:"cwd"`
 	SessionID string   `json:"sessionId,omitempty"`
 	Args      []string `json:"args,omitempty"`
+	Shell     bool     `json:"shell,omitempty"`
 }
 
 type savedWindow struct {
@@ -100,7 +101,7 @@ func (s *Server) buildSavedStateLocked() savedState {
 			}
 			sw.Panes = append(sw.Panes, savedPane{
 				ID: paneID, Name: m.name, Cwd: m.inst.Cwd,
-				SessionID: m.sessionID, Args: m.args,
+				SessionID: m.sessionID, Args: m.args, Shell: m.shell,
 			})
 		}
 		state.Windows = append(state.Windows, sw)
@@ -199,10 +200,10 @@ func (s *Server) restore() proto.RestoreResp {
 		paneMap := make(map[string]string, len(sw.Panes))
 		for _, sp := range sw.Panes {
 			args := append([]string(nil), sp.Args...)
-			if sp.SessionID != "" {
+			if sp.SessionID != "" && !sp.Shell {
 				args = append(args, "--resume", sp.SessionID)
 			}
-			resp := s.newPane(proto.NewReq{Name: sp.Name, Cwd: sp.Cwd, Args: args})
+			resp := s.newPane(proto.NewReq{Name: sp.Name, Cwd: sp.Cwd, Args: args, Shell: sp.Shell})
 			if resp.Error != "" {
 				s.logf("restore: pane %s: %s", sp.Name, resp.Error)
 				continue

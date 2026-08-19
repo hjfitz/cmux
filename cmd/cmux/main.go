@@ -26,9 +26,10 @@ COMMANDS
   (none), attach [name]   attach, booting the daemon if needed; with a name,
                           focus that instance (--raw: plain passthrough,
                           full screen, no sidebar)
-  new [flags] [-- args]   create an instance and attach to it
-                            -n name    instance name (default: cwd basename)
+  new [flags] [-- args]   create a window and attach to it
+                            -n name    window name (default: cwd basename)
                             --cwd dir  working directory (default: current)
+                            --shell    host $SHELL instead of claude
                             args after -- are passed to claude
   ls                      list instances with status, uptime, pid, cwd
   rename <name> <new>     rename an instance (also: r in the sidebar)
@@ -46,7 +47,9 @@ KEYS while attached (prefix: Ctrl-a; bindings mirror your tmux config)
   C-a s/Tab      window list:  ↑↓/j/k move (hover previews)  Enter focus
                                r rename   x kill (y/n)   Esc/q back
   C-a 1..9       focus window N (list numbering)
-  C-a c / C-c    new window in the directory cmux was started from
+  C-a c / C-c    new claude window in the directory cmux was started from
+  C-a N          new terminal window ($SHELL) instead of claude
+  C-a n / C-a p  next / previous window
   C-a - / C-d    split below (new claude, focused pane's cwd)
   C-a | / C-f    split right
   C-a h/j/k/l    move pane focus (also C-h/C-j/C-k/C-l)
@@ -87,10 +90,11 @@ func main() {
 		err = cli.Attach(version, fs.Arg(0), *raw)
 	case "new":
 		fs := flag.NewFlagSet("new", flag.ExitOnError)
-		name := fs.String("n", "", "instance name (default: cwd basename)")
+		name := fs.String("n", "", "window name (default: cwd basename)")
 		cwd := fs.String("cwd", "", "working directory (default: current)")
+		shell := fs.Bool("shell", false, "host $SHELL instead of claude")
 		_ = fs.Parse(args)
-		err = cli.New(version, *name, *cwd, fs.Args())
+		err = cli.New(version, *name, *cwd, fs.Args(), *shell)
 	case "ls":
 		err = cli.Ls(version)
 	case "kill":

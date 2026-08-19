@@ -46,6 +46,7 @@ make install    # builds and installs ~/.local/bin/cmux
 ```sh
 cmux new                 # start an instance in the current directory, attach
 cmux new -n api -- -r    # named, extra args passed to claude
+cmux new --shell         # a plain terminal window instead of claude
 cmux                     # attach (boots the daemon if needed)
 cmux ls                  # list instances
 cmux attach api          # attach focused on one
@@ -72,7 +73,9 @@ mirror a tmux config: splits open a fresh claude in the focused pane's cwd.
 | `C-a d` | detach (windows keep running) |
 | `C-a s` / `C-a Tab` | window list: widens for full titles, hover live-previews — without resizing anything (`j/k` move, `Enter` focus, `r` rename, `x` kill, `Esc`/`q` back) |
 | `C-a 1`–`9` | focus window N |
-| `C-a c` / `C-a C-c` | new window in the client's cwd |
+| `C-a c` / `C-a C-c` | new claude window in the client's cwd |
+| `C-a N` | new terminal window (`$SHELL`) instead of claude |
+| `C-a n` / `C-a p` | next / previous window |
 | `C-a -` / `C-a C-d` | split below (new claude in the focused pane's cwd) |
 | `C-a \|` / `C-a C-f` | split right |
 | `C-a h/j/k/l` | move pane focus (also with ctrl held) |

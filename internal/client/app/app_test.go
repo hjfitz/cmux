@@ -118,3 +118,13 @@ func TestStateMsgClampsSelectionToWindows(t *testing.T) {
 		t.Fatalf("sel = %d after window list shrank, want 0", m.sel)
 	}
 }
+
+func TestCycleWindowWraps(t *testing.T) {
+	m := testModel() // two windows; beta (index 1) is focused
+	if got := m.nextWindowIndex(1); got != 0 {
+		t.Fatalf("next from last should wrap to 0, got %d", got)
+	}
+	if got := m.nextWindowIndex(-1); got != 0 {
+		t.Fatalf("prev from focused index 1 should be 0, got %d", got)
+	}
+}

@@ -26,6 +26,10 @@ Running list of ideas and deferred work, roughly ordered.
   when 5h/weekly crosses 80%/95%, so the default hooks can notify before a
   limit bites mid-task.
 - **Mouse, phase 1** — wheel = scrollback, click = focus pane / list row.
+- ~~Window cycling + terminal windows~~ — done: `C-a n`/`C-a p` cycle
+  next/previous window (n is no longer a new-window alias); `C-a N` /
+  `cmux new --shell` opens a plain `$SHELL` window (shows as `$ shell`,
+  restores without --resume).
 - **Pane-level extras** — swap panes (tmux `{`/`}`), break pane to its own
   window, `cmux ls -w` window summary view, per-pane kill from the list.
 

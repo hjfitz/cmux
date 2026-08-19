@@ -14,8 +14,8 @@ import (
 
 func runtimeDir() (string, error) { return paths.RuntimeDir() }
 
-// New creates an instance and attaches to it.
-func New(version, name, cwd string, args []string) error {
+// New creates a window and attaches to it.
+func New(version, name, cwd string, args []string, shell bool) error {
 	dir, err := runtimeDir()
 	if err != nil {
 		return err
@@ -30,7 +30,7 @@ func New(version, name, cwd string, args []string) error {
 		return err
 	}
 	var resp proto.NewResp
-	if err := c.Request(proto.TNewReq, proto.NewReq{Name: name, Cwd: cwd, Args: args}, proto.TNewResp, &resp); err != nil {
+	if err := c.Request(proto.TNewReq, proto.NewReq{Name: name, Cwd: cwd, Args: args, Shell: shell}, proto.TNewResp, &resp); err != nil {
 		c.Close()
 		return err
 	}

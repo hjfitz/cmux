@@ -227,3 +227,22 @@ func TestKillWindowKillsEveryPane(t *testing.T) {
 	}
 	t.Fatal("window kill left survivors")
 }
+
+func TestShellPaneShowsShellStatus(t *testing.T) {
+	dir, _ := startTestDaemon(t)
+	c := dial(t, dir)
+	var resp proto.NewResp
+	if err := c.Request(proto.TNewReq, proto.NewReq{Cwd: t.TempDir(), Shell: true}, proto.TNewResp, &resp); err != nil {
+		t.Fatal(err)
+	}
+	if resp.Error != "" {
+		t.Fatalf("new shell window: %s", resp.Error)
+	}
+	var list proto.ListResp
+	if err := c.Request(proto.TListReq, struct{}{}, proto.TListResp, &list); err != nil {
+		t.Fatal(err)
+	}
+	if len(list.Instances) != 1 || list.Instances[0].ClaudeStatus != "shell" {
+		t.Fatalf("instances = %+v, want one shell pane", list.Instances)
+	}
+}
