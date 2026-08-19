@@ -963,32 +963,82 @@ const (
 	usageRetryBackoff = 10 * time.Minute
 )
 
+// usageBucket bands a meter against the alert thresholds: 0 below 80%,
+// 1 from 80%, 2 from 95%.
+func usageBucket(pct float64) int {
+	switch {
+	case pct >= 95:
+		return 2
+	case pct >= 80:
+		return 1
+	default:
+		return 0
+	}
+}
+
+func bucketThreshold(b int) int {
+	if b >= 2 {
+		return 95
+	}
+	return 80
+}
+
+// usageCrossings reports which alert thresholds the meters crossed upward
+// since the previous poll (one event per meter, at the highest band
+// reached), plus the new band per meter. Downward moves fire nothing and
+// re-arm the band.
+func usageCrossings(prevFive, prevSeven int, u proto.UsageInfo) (fired []events.UsageThresholdData, five, seven int) {
+	five, seven = usageBucket(u.FiveHourPct), usageBucket(u.SevenDayPct)
+	if five > prevFive {
+		fired = append(fired, events.UsageThresholdData{
+			Meter: "five_hour", Pct: u.FiveHourPct, Threshold: bucketThreshold(five), ResetsAt: u.FiveHourReset,
+		})
+	}
+	if seven > prevSeven {
+		fired = append(fired, events.UsageThresholdData{
+			Meter: "seven_day", Pct: u.SevenDayPct, Threshold: bucketThreshold(seven), ResetsAt: u.SevenDayReset,
+		})
+	}
+	return fired, five, seven
+}
+
 // usagePoller keeps the account rate-limit meters fresh. Failures are quiet
 // (logged on transition only) and repeated auth failures back off — an
 // install without OAuth credentials just never shows the meters.
 func (s *Server) usagePoller(f *usage.Fetcher) {
 	failing := false
 	var interval time.Duration
+	var fiveBand, sevenBand int
 	for {
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		snap, err := f.Fetch(ctx)
 		cancel()
 
-		s.mu.Lock()
+		var u *proto.UsageInfo
 		if err == nil {
-			s.usage = &proto.UsageInfo{
+			u = &proto.UsageInfo{
 				FiveHourPct:   snap.FiveHourPct,
 				FiveHourReset: snap.FiveHourReset,
 				SevenDayPct:   snap.SevenDayPct,
 				SevenDayReset: snap.SevenDayReset,
 				FetchedAt:     snap.FetchedAt,
 			}
+		}
+		s.mu.Lock()
+		if u != nil {
+			s.usage = u
 		} else if s.usage != nil && time.Since(s.usage.FetchedAt) > usageMaxAge {
 			s.usage = nil // stale meters are worse than none
 		}
 		s.mu.Unlock()
 
 		if err == nil {
+			var fired []events.UsageThresholdData
+			fired, fiveBand, sevenBand = usageCrossings(fiveBand, sevenBand, *u)
+			for _, data := range fired {
+				s.logf("usage: %s crossed %d%% (%.0f%%)", data.Meter, data.Threshold, data.Pct)
+				s.bus.Publish(events.EvUsageThreshold, nil, data)
+			}
 			if failing {
 				s.logf("usage meters recovered")
 			}

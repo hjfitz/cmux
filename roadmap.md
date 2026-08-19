@@ -25,9 +25,10 @@ Running list of ideas and deferred work, roughly ordered.
 - ~~Waiting age~~ — done: the daemon stamps when a pane enters waiting;
   list + statusbar show `◐ dedupe (permission 4m)` and the fleet indicator
   carries the oldest wait (`◐ 2 waiting 12m`).
-- **Usage threshold hook event** — emit `usage.threshold` on events.sock
-  when 5h/weekly crosses 80%/95%, so the default hooks can notify before a
-  limit bites mid-task.
+- ~~Usage threshold hook event~~ — done: `usage.threshold` on events.sock
+  when 5h/weekly crosses 80%/95% on the way up (once per crossing, re-arms
+  on window reset); hooks get CMUX_METER/CMUX_PCT/CMUX_THRESHOLD and the
+  default config ships a notify-usage hook.
 - **Mouse, phase 1** — wheel = scrollback, click = focus pane / list row.
 - ~~Window cycling + terminal windows~~ — done: `C-a n`/`C-a p` cycle
   next/previous window (n is no longer a new-window alias); `C-a N` /

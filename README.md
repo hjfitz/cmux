@@ -97,12 +97,16 @@ printf '{"v":1,"op":"subscribe"}\n' | nc -U $XDG_RUNTIME_DIR/cmux/events.sock
 
 `subscribe` streams a `daemon.snapshot` then `instance.created` /
 `instance.status_changed` / `instance.exited` / `instance.removed` /
-`daemon.heartbeat` events; every instance event carries the full instance
-snapshot, so consumers can be stateless.
+`daemon.heartbeat` / `usage.threshold` events; every instance event carries
+the full instance snapshot, so consumers can be stateless. `usage.threshold`
+is daemon-scoped: it fires when a rate-limit meter crosses 80% or 95% on the
+way up, once per crossing, re-arming when the window resets.
 
 Exec hooks live in `~/.config/cmux/config.toml` (written with commented
 defaults on first daemon start): desktop notification + sound when an
-instance starts waiting on input, critical notification on crash. Hooks get
+instance starts waiting on input, critical notification on crash, and a
+heads-up when a usage meter crosses 80%/95% (an existing config keeps its
+hooks — copy the `notify-usage` entry from the defaults to add it). Hooks get
 `CMUX_*` env vars and the event JSON on stdin; debounce and cooldown keep
 flapping statuses from spamming. `SIGHUP` the daemon (or restart it) to
 reload. See the file itself for the format.

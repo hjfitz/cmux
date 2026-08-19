@@ -166,6 +166,11 @@ func hookEnv(ev events.Event) map[string]string {
 			env["CMUX_WAITING_FOR"] = data.WaitingFor
 		}
 	}
+	if data, ok := ev.Data.(events.UsageThresholdData); ok {
+		env["CMUX_METER"] = data.Meter
+		env["CMUX_PCT"] = fmt.Sprintf("%.0f", data.Pct)
+		env["CMUX_THRESHOLD"] = fmt.Sprintf("%d", data.Threshold)
+	}
 	return env
 }
 

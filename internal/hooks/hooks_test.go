@@ -24,8 +24,8 @@ func TestEmbeddedDefaultConfigParses(t *testing.T) {
 	if len(warnings) != 0 {
 		t.Fatalf("shipped default config has unknown keys: %v", warnings)
 	}
-	if len(cfg.Hooks) != 3 {
-		t.Fatalf("expected 3 enabled default hooks, got %d", len(cfg.Hooks))
+	if len(cfg.Hooks) != 4 {
+		t.Fatalf("expected 4 enabled default hooks, got %d", len(cfg.Hooks))
 	}
 }
 

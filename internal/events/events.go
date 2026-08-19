@@ -18,6 +18,9 @@ const (
 	EvRemoved       = "instance.removed"
 	EvHeartbeat     = "daemon.heartbeat"
 	EvShutdown      = "daemon.shutdown"
+	// EvUsageThreshold fires when a rate-limit meter crosses 80% or 95% on
+	// the way up (once per crossing; re-arms when the meter resets below).
+	EvUsageThreshold = "usage.threshold"
 )
 
 // Instance statuses (already folded: lifecycle + claude enrichment).
@@ -84,6 +87,15 @@ type SnapshotData struct {
 
 type ShutdownData struct {
 	Reason string `json:"reason,omitempty"`
+}
+
+// UsageThresholdData is a daemon-scoped event (no instance): one account
+// rate-limit meter crossed an alert threshold on the way up.
+type UsageThresholdData struct {
+	Meter     string    `json:"meter"`     // five_hour | seven_day
+	Pct       float64   `json:"pct"`       // the meter's value at the crossing
+	Threshold int       `json:"threshold"` // 80 | 95
+	ResetsAt  time.Time `json:"resetsAt,omitzero"`
 }
 
 // Event is the envelope. Data holds one of the *Data types above (or nothing).

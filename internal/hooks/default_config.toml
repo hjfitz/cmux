@@ -3,7 +3,8 @@
 # Each [[hooks]] entry:
 #   name     - label used in logs
 #   events   - event types to match: instance.created, instance.status_changed,
-#              instance.exited, instance.removed, or the glob "instance.*"
+#              instance.exited, instance.removed, usage.threshold, or the
+#              glob "instance.*"
 #   to/from  - optional status filters for status_changed:
 #              busy | waiting_input | idle | exited | crashed
 #   command  - argv (no shell unless you invoke one yourself). ${CMUX_*}
@@ -16,7 +17,8 @@
 #
 # Env available to commands: CMUX_EVENT, CMUX_SEQ, CMUX_INSTANCE_ID,
 # CMUX_INSTANCE_NAME, CMUX_CWD, CMUX_STATUS, CMUX_FROM, CMUX_WAITING_FOR,
-# CMUX_EXIT_CODE.
+# CMUX_EXIT_CODE; usage.threshold adds CMUX_METER (five_hour | seven_day),
+# CMUX_PCT, CMUX_THRESHOLD (80 | 95).
 
 # Desktop notification when an instance needs you. Uses notify-send's
 # --print-id/--replace-id so repeated alerts UPDATE one bubble per instance
@@ -48,6 +50,16 @@ to       = ["waiting_input"]
 debounce = "1500ms"
 cooldown = "10s"
 command  = ["canberra-gtk-play", "-i", "message-new-instant", "-d", "cmux"]
+
+# Heads-up when a rate-limit meter crosses 80% or 95% — fires once per
+# crossing and re-arms when the window resets.
+[[hooks]]
+name     = "notify-usage"
+events   = ["usage.threshold"]
+cooldown = "5m"
+command  = ["notify-send", "-a", "cmux", "-u", "normal",
+            "cmux: ${CMUX_METER} usage at ${CMUX_PCT}%",
+            "crossed ${CMUX_THRESHOLD}% of the rate limit"]
 
 # Critical notification if an instance crashes.
 [[hooks]]
