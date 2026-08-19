@@ -173,3 +173,64 @@ func TestEventsSubscribeReportsExitAsCrashOrDone(t *testing.T) {
 	}
 	t.Fatal("never saw instance.exited")
 }
+
+func TestWaitingSinceStampedOnWaitTransition(t *testing.T) {
+	dir, sessions := startTestDaemon(t)
+	c := dial(t, dir)
+	newInstance(t, c, t.TempDir())
+
+	var list proto.ListResp
+	if err := c.Request(proto.TListReq, struct{}{}, proto.TListResp, &list); err != nil {
+		t.Fatal(err)
+	}
+	if !list.Instances[0].WaitingSince.IsZero() {
+		t.Fatalf("waitingSince should be zero before any wait: %+v", list.Instances[0])
+	}
+	writeSessionRecord(t, sessions, list.Instances[0].Pid, "waiting", "permission")
+
+	deadline := time.Now().Add(6 * time.Second)
+	for time.Now().Before(deadline) {
+		if err := c.Request(proto.TListReq, struct{}{}, proto.TListResp, &list); err != nil {
+			t.Fatal(err)
+		}
+		if !list.Instances[0].WaitingSince.IsZero() {
+			return
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	t.Fatalf("waitingSince never stamped: %+v", list.Instances)
+}
+
+func TestWaitingSinceClearsWhenWaitEnds(t *testing.T) {
+	dir, sessions := startTestDaemon(t)
+	c := dial(t, dir)
+	newInstance(t, c, t.TempDir())
+
+	var list proto.ListResp
+	if err := c.Request(proto.TListReq, struct{}{}, proto.TListResp, &list); err != nil {
+		t.Fatal(err)
+	}
+	pid := list.Instances[0].Pid
+	writeSessionRecord(t, sessions, pid, "waiting", "permission")
+	waitFor := func(pred func(proto.InstanceInfo) bool, what string) {
+		t.Helper()
+		deadline := time.Now().Add(6 * time.Second)
+		for time.Now().Before(deadline) {
+			// Fresh struct per poll: omitzero-omitted fields would otherwise
+			// keep a previous poll's value through unmarshal.
+			var l proto.ListResp
+			if err := c.Request(proto.TListReq, struct{}{}, proto.TListResp, &l); err != nil {
+				t.Fatal(err)
+			}
+			if pred(l.Instances[0]) {
+				return
+			}
+			time.Sleep(100 * time.Millisecond)
+		}
+		t.Fatalf("%s never happened", what)
+	}
+	waitFor(func(i proto.InstanceInfo) bool { return !i.WaitingSince.IsZero() }, "waitingSince stamp")
+
+	writeSessionRecord(t, sessions, pid, "busy", "")
+	waitFor(func(i proto.InstanceInfo) bool { return i.WaitingSince.IsZero() }, "waitingSince clear")
+}

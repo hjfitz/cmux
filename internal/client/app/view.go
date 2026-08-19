@@ -233,7 +233,7 @@ func windowDisplayName(win proto.WindowInfo) string {
 }
 
 func (m *Model) windowLine(idx int, win proto.WindowInfo, w int) string {
-	status, waitingFor, started, _ := m.windowStatus(win)
+	status, waitingFor, started, rep := m.windowStatus(win)
 	glyph, style := m.th.glyphFor(status)
 
 	num := " "
@@ -245,8 +245,12 @@ func (m *Model) windowLine(idx int, win proto.WindowInfo, w int) string {
 		marker = "*"
 	}
 	name := windowDisplayName(win)
-	if status == "waiting" && waitingFor != "" {
-		name += " (" + waitingFor + ")"
+	if status == "waiting" {
+		var since time.Time
+		if rep != nil {
+			since = rep.WaitingSince
+		}
+		name += waitSuffix(waitingFor, since)
 	}
 	elapsed := fmt.Sprintf("%4s", shortElapsed(started))
 
@@ -289,6 +293,21 @@ func truncName(s string, w int) string {
 		return ""
 	}
 	return ansi.Truncate(s, w, "…")
+}
+
+// waitSuffix renders what a wait is for and how long it has lasted:
+// " (permission 4m)", " (permission)", " (4m)", or "".
+func waitSuffix(waitingFor string, since time.Time) string {
+	age := shortElapsed(since)
+	switch {
+	case waitingFor != "" && age != "":
+		return " (" + waitingFor + " " + age + ")"
+	case waitingFor != "":
+		return " (" + waitingFor + ")"
+	case age != "":
+		return " (" + age + ")"
+	}
+	return ""
 }
 
 func shortElapsed(t time.Time) string {

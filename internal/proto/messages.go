@@ -33,6 +33,7 @@ type InstanceInfo struct {
 	Status       string    `json:"status"`
 	ClaudeStatus string    `json:"claudeStatus,omitempty"`
 	WaitingFor   string    `json:"waitingFor,omitempty"`
+	WaitingSince time.Time `json:"waitingSince,omitzero"`
 	SessionID    string    `json:"sessionId,omitempty"`
 	StartedAt    time.Time `json:"startedAt"`
 	ExitCode     *int      `json:"exitCode,omitempty"`

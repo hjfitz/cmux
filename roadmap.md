@@ -22,8 +22,9 @@ Running list of ideas and deferred work, roughly ordered.
   j/k/arrows line, C-u/C-d half page, PgUp/PgDn page, g/G ends, q/Esc back
   to live. New output keeps the view pinned tmux-style. Search (`/`) and
   copy-mode selection later.
-- **Waiting age** — list + statusbar show how LONG a pane has been waiting
-  (`◐ dedupe (permission 4m)`); fleet indicator shows the oldest wait.
+- ~~Waiting age~~ — done: the daemon stamps when a pane enters waiting;
+  list + statusbar show `◐ dedupe (permission 4m)` and the fleet indicator
+  carries the oldest wait (`◐ 2 waiting 12m`).
 - **Usage threshold hook event** — emit `usage.threshold` on events.sock
   when 5h/weekly crosses 80%/95%, so the default hooks can notify before a
   limit bites mid-task.

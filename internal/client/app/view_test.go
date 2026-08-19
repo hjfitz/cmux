@@ -330,3 +330,42 @@ func TestHumanTokens(t *testing.T) {
 		}
 	}
 }
+
+func TestWaitSuffixCombinesReasonAndAge(t *testing.T) {
+	got := waitSuffix("permission", time.Now().Add(-4*time.Minute))
+	if got != " (permission 4m)" {
+		t.Fatalf("waitSuffix = %q, want %q", got, " (permission 4m)")
+	}
+}
+
+func TestWaitSuffixAgeOnlyWithoutReason(t *testing.T) {
+	got := waitSuffix("", time.Now().Add(-30*time.Second))
+	if got != " (30s)" {
+		t.Fatalf("waitSuffix = %q, want %q", got, " (30s)")
+	}
+}
+
+func TestWaitSuffixEmptyWhenNothingKnown(t *testing.T) {
+	if got := waitSuffix("", time.Time{}); got != "" {
+		t.Fatalf("waitSuffix = %q, want empty", got)
+	}
+}
+
+func TestSidebarShowsWaitingAge(t *testing.T) {
+	m := testModel()
+	m.instances[0].WaitingSince = time.Now().Add(-7 * time.Minute)
+	joined := strings.Join(m.sidebarLines(12, 40), "\n")
+	if !strings.Contains(joined, "(permission 7m)") {
+		t.Fatalf("sidebar should carry the waiting age:\n%s", joined)
+	}
+}
+
+func TestFleetIndicatorShowsOldestWait(t *testing.T) {
+	m := testModel()
+	m.instances[0].WaitingSince = time.Now().Add(-3 * time.Minute)
+	m.instances[1].ClaudeStatus = "waiting"
+	m.instances[1].WaitingSince = time.Now().Add(-9 * time.Minute)
+	if bar := m.statusBar(120); !strings.Contains(bar, "2 waiting 9m") {
+		t.Fatalf("bar = %q, want oldest wait age", bar)
+	}
+}

@@ -74,6 +74,7 @@ type managed struct {
 	// for this instance. Guarded by Server.mu.
 	claudeStatus string
 	waitingFor   string
+	waitingSince time.Time // when claudeStatus last became waiting
 	title        string
 	sessionID    string
 	claudeCwd    string // claude's own cwd view (normalized; keys transcripts)
@@ -662,6 +663,7 @@ func (s *Server) infoLocked(m *managed) proto.InstanceInfo {
 		Status:       "running",
 		ClaudeStatus: claudeStatus,
 		WaitingFor:   m.waitingFor,
+		WaitingSince: m.waitingSince,
 		SessionID:    m.sessionID,
 		StartedAt:    m.inst.StartedAt,
 		Attached:     s.attached != nil && s.focusedID == m.inst.ID,
@@ -1223,6 +1225,13 @@ func (s *Server) pollRegistry(r *registry.Reader, tailer *registry.Tailer, stats
 		}
 		if cs != m.claudeStatus || wf != m.waitingFor || title != m.title || sid != m.sessionID {
 			stateChanged = true
+		}
+		if cs == "waiting" {
+			if m.claudeStatus != "waiting" {
+				m.waitingSince = time.Now()
+			}
+		} else {
+			m.waitingSince = time.Time{}
 		}
 		m.claudeStatus, m.waitingFor, m.title, m.sessionID, m.claudeCwd = cs, wf, title, sid, ccwd
 		if sample, ok := samples[tg.pid]; ok {

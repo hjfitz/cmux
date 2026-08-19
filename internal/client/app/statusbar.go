@@ -3,6 +3,7 @@ package app
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/charmbracelet/x/ansi"
 
@@ -99,8 +100,8 @@ func (m *Model) statusLeft() string {
 	status := effectiveStatus(*focused)
 	glyph, _ := m.th.glyphFor(status)
 	word := status
-	if focused.WaitingFor != "" {
-		word += "(" + focused.WaitingFor + ")"
+	if status == "waiting" {
+		word += strings.TrimPrefix(waitSuffix(focused.WaitingFor, focused.WaitingSince), " ")
 	}
 	statusSeg := m.th.barStatusStyle(status).Render(glyph + " " + word)
 
@@ -131,8 +132,12 @@ func (m *Model) windowSummary(win proto.WindowInfo) string {
 
 	glyph, _ := m.th.glyphFor(status)
 	word := status
-	if waitingFor != "" {
-		word += "(" + waitingFor + ")"
+	if status == "waiting" {
+		var since time.Time
+		if rep != nil {
+			since = rep.WaitingSince
+		}
+		word += strings.TrimPrefix(waitSuffix(waitingFor, since), " ")
 	}
 	segs := []string{m.th.barStatusStyle(status).Render(glyph + " " + word)}
 	if rep != nil {
@@ -170,19 +175,27 @@ func (m *Model) statusRight() string {
 	var cpu float64
 	var rss, out int64
 	waiting := 0
+	var oldestWait time.Time
 	for _, i := range m.instances {
 		cpu += i.CPUPercent
 		rss += i.RSSBytes
 		out += i.OutTokens
 		if effectiveStatus(i) == "waiting" {
 			waiting++
+			if !i.WaitingSince.IsZero() && (oldestWait.IsZero() || i.WaitingSince.Before(oldestWait)) {
+				oldestWait = i.WaitingSince
+			}
 		}
 	}
 
 	var segs []string
 	// The one fleet signal that demands attention.
 	if waiting > 0 {
-		segs = append(segs, m.th.barWaiting.Render(fmt.Sprintf("◐ %d waiting", waiting)))
+		seg := fmt.Sprintf("◐ %d waiting", waiting)
+		if age := shortElapsed(oldestWait); age != "" {
+			seg += " " + age
+		}
+		segs = append(segs, m.th.barWaiting.Render(seg))
 	}
 	if m.usage != nil {
 		segs = append(segs,
