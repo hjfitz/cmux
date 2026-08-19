@@ -17,9 +17,11 @@ Running list of ideas and deferred work, roughly ordered.
   holds the pre-restart snapshot in memory and `cmux restore` rebuilds
   everything with `claude --resume <sessionId>` per pane (empty-daemon
   guard; panes without a recorded session respawn fresh).
-- **Scrollback** — `C-a [` tmux-style: freeze the focused pane, PgUp/PgDn/
-  j/k through x/vt's Scrollback, `q`/Esc back to live. Needs a `scroll`
-  protocol message pair. Search (`/`) and copy-mode selection later.
+- ~~Scrollback~~ — done: `C-a [` browses the focused pane's scrollback
+  (daemon-side render off x/vt's Scrollback; `scroll_op` protocol message);
+  j/k/arrows line, C-u/C-d half page, PgUp/PgDn page, g/G ends, q/Esc back
+  to live. New output keeps the view pinned tmux-style. Search (`/`) and
+  copy-mode selection later.
 - **Waiting age** — list + statusbar show how LONG a pane has been waiting
   (`◐ dedupe (permission 4m)`); fleet indicator shows the oldest wait.
 - **Usage threshold hook event** — emit `usage.threshold` on events.sock
@@ -50,8 +52,8 @@ Running list of ideas and deferred work, roughly ordered.
 
 ## Later
 
-- **Scrollback** — x/vt's `Scrollback` type is ready; needs a `scroll`
-  protocol message and client keys (`C-a [`?).
+- **Copy-mode selection + search** — scrollback ships view-only; tmux-style
+  `/` search and visual selection/yank are the natural next layer.
 - **Mouse support** — needs coordinate translation for the pane offset and
   mouse-mode passthrough.
 - **Multiple simultaneous clients** — protocol already frames per-conn;

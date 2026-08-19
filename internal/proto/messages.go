@@ -104,12 +104,24 @@ type Layout struct {
 }
 
 // TileHdr heads a tile frame: rows for one pane's grid. Full means the
-// client must reset the pane's grid to Rows tall before applying.
+// client must reset the pane's grid to Rows tall before applying. Scroll is
+// how many lines up into scrollback the view sits (0 = live), ScrollLen the
+// scrollback depth the offset was clamped against.
 type TileHdr struct {
-	ID   string `json:"id"`
-	Cols int    `json:"cols"`
-	Rows int    `json:"rows"`
-	Full bool   `json:"full,omitempty"`
+	ID        string `json:"id"`
+	Cols      int    `json:"cols"`
+	Rows      int    `json:"rows"`
+	Full      bool   `json:"full,omitempty"`
+	Scroll    int    `json:"scroll,omitempty"`
+	ScrollLen int    `json:"scrollLen,omitempty"`
+}
+
+// ScrollOp moves the focused pane's scrollback view: up/down by Amount
+// lines, top/bottom jump, reset returns to live (identical to bottom; sent
+// on leaving scroll mode).
+type ScrollOp struct {
+	Op     string `json:"op"` // up | down | top | bottom | reset
+	Amount int    `json:"amount,omitempty"`
 }
 
 type KillReq struct {

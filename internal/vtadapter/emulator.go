@@ -38,4 +38,12 @@ type Terminal interface {
 
 	// Snapshot renders every row and resets dirty tracking.
 	Snapshot() (rows [][]byte, cur Cursor)
+
+	// ScrollbackLen is how many lines have scrolled off the main screen.
+	ScrollbackLen() int
+
+	// RenderScrolled renders the view shifted up into scrollback by offset
+	// lines (clamped by the caller), cursor hidden. Dirty tracking is left
+	// alone: this is a side view, not a flush.
+	RenderScrolled(offset int) [][]byte
 }

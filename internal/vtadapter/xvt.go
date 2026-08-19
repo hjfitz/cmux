@@ -111,6 +111,30 @@ func (x *XVT) Snapshot() ([][]byte, Cursor) {
 	return rows, cur
 }
 
+func (x *XVT) ScrollbackLen() int { return x.emu.ScrollbackLen() }
+
+// RenderScrolled maps view row i to global line sbLen-offset+i: lines below
+// sbLen come from scrollback, the rest from the live screen.
+func (x *XVT) RenderScrolled(offset int) [][]byte {
+	sb := x.emu.Scrollback()
+	sbLen := sb.Len()
+	if offset > sbLen {
+		offset = sbLen
+	}
+	height := x.emu.Height()
+	hidden := Cursor{Visible: false}
+	rows := make([][]byte, height)
+	for i := 0; i < height; i++ {
+		global := sbLen - offset + i
+		if global < sbLen {
+			rows[i] = renderScrollLine(sb.Line(global), x.emu.Width())
+		} else {
+			rows[i] = renderRow(x.emu, global-sbLen, hidden)
+		}
+	}
+	return rows
+}
+
 // clearDirty resets the emulator's per-line touch records in place (the
 // emulator has no public clear; nil entries are what "untouched" means).
 func (x *XVT) clearDirty() {

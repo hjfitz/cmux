@@ -12,11 +12,12 @@ type RouterMode int
 const (
 	ModePassthrough RouterMode = iota // bytes go to the focused PTY verbatim
 	ModeSidebar                       // decoded keys drive the sidebar
+	ModeScroll                        // decoded keys drive scrollback view
 )
 
-// SidebarKey is a decoded key event for sidebar mode. The router only
-// decodes structure; what a key MEANS (navigation, rename text, leaving the
-// sidebar) is the model's business — it drives mode changes via SetMode.
+// SidebarKey is a decoded key event for sidebar and scroll modes. The router
+// only decodes structure; what a key MEANS (navigation, rename text, leaving
+// the mode) is the model's business — it drives mode changes via SetMode.
 type SidebarKey int
 
 const (
@@ -26,6 +27,10 @@ const (
 	KeyEsc
 	KeyBackspace
 	KeyRune // Rune field carries the character
+	KeyPgUp
+	KeyPgDn
+	KeyCtrlU
+	KeyCtrlD
 )
 
 // RouterEvent is what the router reports to the UI layer.
@@ -133,7 +138,7 @@ func (r *Router) process(in []byte) bool {
 	for i := 0; i < len(in); i++ {
 		b := in[i]
 		switch {
-		case r.getMode() == ModeSidebar:
+		case r.getMode() != ModePassthrough:
 			if !flush() {
 				return false
 			}
@@ -148,6 +153,11 @@ func (r *Router) process(in []byte) bool {
 					return false
 				}
 				r.SetMode(ModeSidebar)
+			case '[':
+				if !flush() {
+					return false
+				}
+				r.SetMode(ModeScroll)
 			case 'd', 'z', 'n', 'p', 'N', 'r', 'c', 0x03, // window cycle/new/detach/zoom/repaint
 				'-', '|', 0x04, 0x06, // splits (C-d, C-f)
 				'h', 'j', 'k', 'l', 0x08, 0x0a, 0x0b, 0x0c, // pane focus
@@ -205,13 +215,15 @@ func (r *Router) sidebarByte(b byte, lastInChunk bool) {
 		// Inside CSI: final byte is 0x40-0x7e.
 		if b >= 0x40 && b <= 0x7e {
 			r.clearEsc()
-			if len(seq) == 3 {
-				switch seq[2] {
-				case 'A':
-					r.emitSidebar(KeyUp, 0)
-				case 'B':
-					r.emitSidebar(KeyDown, 0)
-				}
+			switch {
+			case len(seq) == 3 && seq[2] == 'A':
+				r.emitSidebar(KeyUp, 0)
+			case len(seq) == 3 && seq[2] == 'B':
+				r.emitSidebar(KeyDown, 0)
+			case len(seq) == 4 && seq[3] == '~' && seq[2] == '5':
+				r.emitSidebar(KeyPgUp, 0)
+			case len(seq) == 4 && seq[3] == '~' && seq[2] == '6':
+				r.emitSidebar(KeyPgDn, 0)
 			}
 		}
 		return
@@ -231,6 +243,10 @@ func (r *Router) sidebarByte(b byte, lastInChunk bool) {
 		r.emitSidebar(KeyEnter, 0)
 	case 0x03: // Ctrl-C
 		r.emitSidebar(KeyEsc, 0)
+	case 0x15: // Ctrl-U
+		r.emitSidebar(KeyCtrlU, 0)
+	case 0x04: // Ctrl-D
+		r.emitSidebar(KeyCtrlD, 0)
 	case 0x7f, 0x08:
 		r.emitSidebar(KeyBackspace, 0)
 	default:

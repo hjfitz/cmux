@@ -214,6 +214,12 @@ func (c *conn) handle() {
 			if err := c.s.layoutOp(c, op); err != nil {
 				c.sendError(err.Error())
 			}
+		case proto.TScrollOp:
+			var op proto.ScrollOp
+			_ = json.Unmarshal(payload, &op)
+			if err := c.s.scrollOp(c, op); err != nil {
+				c.sendError(err.Error())
+			}
 		case proto.TRestoreReq:
 			c.sendJSON(proto.TRestoreResp, c.s.restore())
 		case proto.TInput:

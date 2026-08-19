@@ -151,3 +151,55 @@ func keys(m map[int][]byte) []int {
 	}
 	return out
 }
+
+// fiveLines writes five lines into a 3-row terminal: "one" and "two" scroll
+// off into scrollback, "three".."five" stay on screen.
+func fiveLines(t *testing.T) *XVT {
+	t.Helper()
+	x := newTestTerm(t, 10, 3)
+	_, _ = x.Write([]byte("one\r\ntwo\r\nthree\r\nfour\r\nfive"))
+	return x
+}
+
+func TestScrollbackAccumulatesScrolledOffLines(t *testing.T) {
+	x := fiveLines(t)
+	if got := x.ScrollbackLen(); got != 2 {
+		t.Fatalf("scrollback len = %d, want 2", got)
+	}
+}
+
+func TestRenderScrolledFullOffsetShowsOldest(t *testing.T) {
+	x := fiveLines(t)
+	rows := x.RenderScrolled(2)
+	if got := strings.TrimRight(plain(rows[0]), " "); got != "one" {
+		t.Fatalf("top row = %q, want %q", got, "one")
+	}
+}
+
+func TestRenderScrolledMixesScrollbackAndScreen(t *testing.T) {
+	x := fiveLines(t)
+	rows := x.RenderScrolled(1) // view: two (scrollback), three, four (screen)
+	top := strings.TrimRight(plain(rows[0]), " ")
+	bottom := strings.TrimRight(plain(rows[2]), " ")
+	if top != "two" || bottom != "four" {
+		t.Fatalf("view = %q..%q, want two..four", top, bottom)
+	}
+}
+
+func TestRenderScrolledClampsPastHistory(t *testing.T) {
+	x := fiveLines(t)
+	rows := x.RenderScrolled(99)
+	if got := strings.TrimRight(plain(rows[0]), " "); got != "one" {
+		t.Fatalf("top row = %q, want clamp to oldest %q", got, "one")
+	}
+}
+
+func TestRenderScrolledLeavesDirtyTrackingAlone(t *testing.T) {
+	x := fiveLines(t)
+	x.Snapshot()
+	x.RenderScrolled(1)
+	rows, _ := x.Flush()
+	if len(rows) != 0 {
+		t.Fatalf("RenderScrolled must not dirty rows, flush got %v", keys(rows))
+	}
+}

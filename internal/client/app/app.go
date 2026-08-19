@@ -107,6 +107,10 @@ type Model struct {
 	previewGrid []paneRow
 	focusedTile *proto.LayoutTile
 
+	inScroll  bool
+	scrollPos int // focused pane's lines-up-from-live (0 = live)
+	scrollLen int // scrollback depth it was clamped against
+
 	notice       string
 	lastError    string
 	detachReason string
@@ -217,6 +221,9 @@ type paneRow struct {
 }
 
 func (m *Model) applyTile(msg TileMsg) {
+	if m.focusedTile != nil && msg.Hdr.ID == m.focusedTile.Pane {
+		m.scrollPos, m.scrollLen = msg.Hdr.Scroll, msg.Hdr.ScrollLen
+	}
 	grid := m.grids[msg.Hdr.ID]
 	if msg.Hdr.Full || len(grid) != msg.Hdr.Rows {
 		grid = make([]paneRow, msg.Hdr.Rows)
@@ -356,6 +363,11 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case ModeMsg:
 		m.inSidebar = msg.Mode == client.ModeSidebar
+		if msg.Mode == client.ModeScroll {
+			m.enterScroll()
+		} else {
+			m.inScroll = false
+		}
 		if m.inSidebar {
 			if !m.sidebarVisible {
 				// Explicit layout change (unlike list expansion, which is
@@ -373,7 +385,11 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 
 	case SidebarKeyMsg:
-		m.updateSidebarKey(msg)
+		if m.inScroll {
+			m.updateScrollKey(msg)
+		} else {
+			m.updateSidebarKey(msg)
+		}
 
 	case CommandMsg:
 		return m.updateCommand(msg.Command)
@@ -474,6 +490,76 @@ func (m *Model) nextWindowIndex(delta int) int {
 		}
 	}
 	return (cur + delta + n) % n
+}
+
+// enterScroll starts browsing the focused pane's scrollback. There is
+// nothing to browse without a focused tile, so it bounces straight back.
+func (m *Model) enterScroll() {
+	if m.focusedTile == nil {
+		m.inScroll = false
+		if m.router != nil {
+			m.router.SetModeQuiet(client.ModePassthrough)
+		}
+		return
+	}
+	m.inScroll = true
+}
+
+func (m *Model) leaveScroll() {
+	m.inScroll = false
+	m.scrollOp("reset", 0)
+	if m.router != nil {
+		m.router.SetModeQuiet(client.ModePassthrough)
+	}
+}
+
+func (m *Model) scrollOp(op string, amount int) {
+	if m.conn == nil {
+		return
+	}
+	_ = m.conn.WriteJSON(proto.TScrollOp, proto.ScrollOp{Op: op, Amount: amount})
+}
+
+// updateScrollKey drives scroll mode, tmux-copy-mode style: j/k/arrows one
+// line, C-u/C-d half a page, PgUp/PgDn a page, g/G ends, q/Esc/Enter leave.
+func (m *Model) updateScrollKey(msg SidebarKeyMsg) {
+	page := 10
+	if m.focusedTile != nil && m.focusedTile.Rows > 1 {
+		page = m.focusedTile.Rows
+	}
+	switch msg.Key {
+	case client.KeyUp:
+		m.scrollOp("up", 1)
+	case client.KeyDown:
+		m.scrollOp("down", 1)
+	case client.KeyCtrlU:
+		m.scrollOp("up", page/2)
+	case client.KeyCtrlD:
+		m.scrollOp("down", page/2)
+	case client.KeyPgUp:
+		m.scrollOp("up", page)
+	case client.KeyPgDn:
+		m.scrollOp("down", page)
+	case client.KeyEsc, client.KeyEnter:
+		m.leaveScroll()
+	case client.KeyRune:
+		switch msg.Rune {
+		case 'k':
+			m.scrollOp("up", 1)
+		case 'j':
+			m.scrollOp("down", 1)
+		case 'u':
+			m.scrollOp("up", page/2)
+		case 'd':
+			m.scrollOp("down", page/2)
+		case 'g':
+			m.scrollOp("top", 0)
+		case 'G':
+			m.scrollOp("bottom", 0)
+		case 'q':
+			m.leaveScroll()
+		}
+	}
 }
 
 func (m *Model) updateSidebarKey(msg SidebarKeyMsg) {

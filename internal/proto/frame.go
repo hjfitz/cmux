@@ -48,6 +48,7 @@ const (
 	TTile       // binary: uint16 BE header len + JSON TileHdr + rows blob
 	TRestoreReq
 	TRestoreResp
+	TScrollOp // JSON ScrollOp: move the focused pane's scrollback view
 )
 
 func (t FrameType) String() string {
@@ -66,6 +67,7 @@ func (t FrameType) String() string {
 		TRows: "rows", TPreviewReq: "preview_req", TPreview: "preview",
 		TLayoutOp: "layout_op", TLayout: "layout", TTile: "tile",
 		TRestoreReq: "restore_req", TRestoreResp: "restore_resp",
+		TScrollOp: "scroll_op",
 	}
 	if n, ok := names[t]; ok {
 		return n

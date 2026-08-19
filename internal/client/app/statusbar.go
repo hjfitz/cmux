@@ -47,6 +47,15 @@ func (m *Model) statusLeft() string {
 	if m.inSidebar && m.sel >= 0 && m.sel < len(m.windows) {
 		return m.windowSummary(m.windows[m.sel])
 	}
+	if m.inScroll {
+		pos := "live"
+		if m.scrollPos > 0 {
+			pos = fmt.Sprintf("-%d/%d", m.scrollPos, m.scrollLen)
+		}
+		return m.th.barWaiting.Render(" ⇅ SCROLL "+pos+" ") +
+			m.th.bar.Render(" ") +
+			m.th.barDim.Render("j/k line · C-u/C-d half · PgUp/PgDn page · g/G ends · q quit")
+	}
 
 	var focused *proto.InstanceInfo
 	for i := range m.instances {

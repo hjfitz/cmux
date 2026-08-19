@@ -128,3 +128,49 @@ func TestCycleWindowWraps(t *testing.T) {
 		t.Fatalf("prev from focused index 1 should be 0, got %d", got)
 	}
 }
+
+func TestScrollModeRequiresAFocusedTile(t *testing.T) {
+	m := testModel() // no layout yet, so no focused tile
+	m.Update(ModeMsg{Mode: client.ModeScroll})
+	if m.inScroll {
+		t.Fatal("scroll mode without a focused tile should bounce straight back")
+	}
+}
+
+func TestScrollModeEntersWithAFocusedTile(t *testing.T) {
+	m := testModel()
+	m.focusedTile = &proto.LayoutTile{Pane: "b", Rows: 20}
+	m.Update(ModeMsg{Mode: client.ModeScroll})
+	if !m.inScroll {
+		t.Fatal("scroll mode should engage when a focused tile exists")
+	}
+}
+
+func TestScrollEscLeavesScrollMode(t *testing.T) {
+	m := testModel()
+	m.focusedTile = &proto.LayoutTile{Pane: "b", Rows: 20}
+	m.inScroll = true
+	m.Update(SidebarKeyMsg{Key: client.KeyEsc})
+	if m.inScroll {
+		t.Fatal("Esc should leave scroll mode")
+	}
+}
+
+func TestFocusedTileScrollPositionTracked(t *testing.T) {
+	m := testModel()
+	m.focusedTile = &proto.LayoutTile{Pane: "b", Rows: 20}
+	m.Update(TileMsg{Hdr: proto.TileHdr{ID: "b", Cols: 10, Rows: 2, Full: true, Scroll: 7, ScrollLen: 40}})
+	if m.scrollPos != 7 || m.scrollLen != 40 {
+		t.Fatalf("scroll pos/len = %d/%d, want 7/40", m.scrollPos, m.scrollLen)
+	}
+}
+
+func TestStatusBarShowsScrollPosition(t *testing.T) {
+	m := testModel()
+	m.focusedTile = &proto.LayoutTile{Pane: "b", Rows: 20}
+	m.inScroll = true
+	m.scrollPos, m.scrollLen = 12, 300
+	if bar := m.statusBar(100); !strings.Contains(bar, "SCROLL -12/300") {
+		t.Fatalf("bar = %q, want scroll indicator", bar)
+	}
+}

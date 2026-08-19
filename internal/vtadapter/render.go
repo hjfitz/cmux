@@ -14,7 +14,23 @@ const sgrReset = "\x1b[m"
 // every column so no erase sequences are needed. A visible cursor on this
 // row is composited as a reverse-video cell.
 func renderRow(emu *vt.Emulator, y int, cur Cursor) []byte {
-	width := emu.Width()
+	return renderCells(emu.Width(), y, cur, func(col int) *uv.Cell {
+		return emu.CellAt(col, y)
+	})
+}
+
+// renderScrollLine renders one scrollback line at the given width.
+// Scrollback lines are stored trimmed, so columns past the end are blank.
+func renderScrollLine(line uv.Line, width int) []byte {
+	return renderCells(width, 0, Cursor{}, func(col int) *uv.Cell {
+		if col >= len(line) {
+			return nil
+		}
+		return &line[col]
+	})
+}
+
+func renderCells(width, y int, cur Cursor, cellAt func(int) *uv.Cell) []byte {
 	var b bytes.Buffer
 	b.Grow(width + 16)
 	b.WriteString(sgrReset)
@@ -24,7 +40,7 @@ func renderRow(emu *vt.Emulator, y int, cur Cursor) []byte {
 		content := " "
 		advance := 1
 		style := uv.Style{}
-		if cell := emu.CellAt(col, y); cell != nil {
+		if cell := cellAt(col); cell != nil {
 			if cell.Width == 0 { // wide-cell continuation; never rendered
 				col++
 				continue

@@ -81,6 +81,7 @@ mirror a tmux config: splits open a fresh claude in the focused pane's cwd.
 | `C-a h/j/k/l` | move pane focus (also with ctrl held) |
 | `C-a C-q/C-w/C-e/C-r` | resize pane left/down/up/right by 10 — repeatable within 500ms without re-pressing the prefix |
 | `C-a z` | zoom the focused pane (toggle) |
+| `C-a [` | scrollback on the focused pane: `j/k`/arrows line, `C-u/C-d` half page, `PgUp/PgDn` page, `g/G` oldest/newest, `q`/`Esc` back to live |
 | `C-a r` | force repaint |
 | `C-a C-a` | send a literal Ctrl-a |
 
@@ -151,7 +152,11 @@ stacks). Look there first when anything misbehaves.
 - The terminal emulator is `charmbracelet/x/vt` behind a small adapter;
   `cmux attach --raw` bypasses compositing entirely if fidelity ever
   misbehaves, and `C-a r` forces a full repaint.
-- Mouse reporting and scrollback are not in v1.
+- Scrollback lives in the daemon's emulator (10k lines per pane, main
+  screen only — full-screen apps on the alt screen don't accumulate any,
+  same as tmux). While scrolled, new output keeps the view pinned to the
+  content you're reading.
+- Mouse reporting is not in v1.
 
 ## Development
 

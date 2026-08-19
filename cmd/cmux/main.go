@@ -57,6 +57,8 @@ KEYS while attached (prefix: Ctrl-a; bindings mirror your tmux config)
                  resize pane left/down/up/right by 10 — repeatable while
                  pressed within 500ms, tmux bind -r style
   C-a z          zoom the focused pane (toggle)
+  C-a [          scrollback on the focused pane: j/k/↑↓ line, C-u/C-d half
+                 page, PgUp/PgDn page, g/G oldest/newest, q/Esc back to live
   C-a r          force a full repaint
   C-a C-a        send a literal Ctrl-a to claude
 

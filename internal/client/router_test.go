@@ -163,3 +163,34 @@ func TestRouterCsiSequenceSplitMidChunk(t *testing.T) {
 		t.Fatalf("keys = %v, want [KeyUp]", keys)
 	}
 }
+
+func TestRouterPrefixBracketEntersScrollMode(t *testing.T) {
+	r, sink := newTestRouter()
+	r.process([]byte("\x01["))
+	mode, ok := sink.lastMode()
+	if !ok || mode != ModeScroll {
+		t.Fatalf("events = %+v, want scroll mode change", sink.events)
+	}
+}
+
+func TestRouterDecodesPageAndHalfPageKeys(t *testing.T) {
+	r, sink := newTestRouter()
+	r.process([]byte("\x01["))
+	r.process([]byte("\x1b[5~"))
+	r.process([]byte("\x1b[6~"))
+	r.process([]byte{0x15}) // C-u
+	r.process([]byte{0x04}) // C-d
+	keys := sink.sidebarKeys()
+	want := []SidebarKey{KeyPgUp, KeyPgDn, KeyCtrlU, KeyCtrlD}
+	if len(keys) != len(want) {
+		t.Fatalf("keys = %v, want %v", keys, want)
+	}
+	for i := range want {
+		if keys[i] != want[i] {
+			t.Fatalf("keys = %v, want %v", keys, want)
+		}
+	}
+	if sink.forwarded.Len() != 0 {
+		t.Fatalf("scroll keys must not reach the PTY, forwarded %q", sink.forwarded.String())
+	}
+}

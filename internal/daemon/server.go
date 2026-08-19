@@ -88,6 +88,13 @@ type managed struct {
 
 	emuMu sync.Mutex
 	emu   vtadapter.Terminal
+
+	// Scrollback view state, guarded by emuMu. scroll is how many lines up
+	// the client is looking (0 = live); scrollSb is the scrollback length
+	// that offset was set against, so new output can grow the offset and
+	// keep the viewed content pinned, tmux-style.
+	scroll   int
+	scrollSb int
 }
 
 type Server struct {
@@ -784,7 +791,19 @@ func (s *Server) attach(c *conn, req proto.Attach) error {
 	s.previewToken = ""
 	s.setPaneSizeLocked(req.Cols, req.Rows, req.SidebarCols)
 	focusPane := s.instances[target.focusPane]
+	all := make([]*managed, 0, len(s.instances))
+	for _, m := range s.instances {
+		all = append(all, m)
+	}
 	s.mu.Unlock()
+
+	// A fresh client is never in scroll mode; stale offsets would render
+	// scrolled tiles it has no way to leave.
+	for _, m := range all {
+		m.emuMu.Lock()
+		m.scroll, m.scrollSb = 0, 0
+		m.emuMu.Unlock()
+	}
 
 	if prev != nil && prev != c {
 		prev.sendJSON(proto.TBye, proto.Bye{Reason: "attached from another client"})
@@ -1320,15 +1339,34 @@ func (s *Server) broadcaster() {
 				}
 				rows, _ := t.m.emu.Flush()
 				cols, rowCount := t.m.emu.Size()
+				scrolled := t.m.scroll > 0
+				var hdr proto.TileHdr
+				var full [][]byte
+				if scrolled {
+					// New output grows scrollback; grow the offset with it
+					// so the viewed content stays pinned, tmux-style.
+					sbLen := t.m.emu.ScrollbackLen()
+					t.m.scroll = max(0, min(t.m.scroll+sbLen-t.m.scrollSb, sbLen))
+					t.m.scrollSb = sbLen
+					full = t.m.emu.RenderScrolled(t.m.scroll)
+					hdr = proto.TileHdr{
+						ID: t.id, Cols: cols, Rows: len(full), Full: true,
+						Scroll: t.m.scroll, ScrollLen: sbLen,
+					}
+				}
 				t.m.emuMu.Unlock()
 				delete(pending, t.id)
 
+				if scrolled {
+					s.sendTile(c, hdr, rowsToBatch(full))
+					continue
+				}
 				if len(rows) > 0 {
 					batch := make([]proto.RowData, 0, len(rows))
 					for y, row := range rows {
 						batch = append(batch, proto.RowData{Y: y, Data: row})
 					}
-					s.sendTile(c, t.id, cols, rowCount, false, batch)
+					s.sendTile(c, proto.TileHdr{ID: t.id, Cols: cols, Rows: rowCount}, batch)
 				}
 			}
 			if held {

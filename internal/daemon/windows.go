@@ -260,15 +260,89 @@ func (s *Server) pushLayout() {
 		if curCols != t.W || curRows != t.H {
 			m.emu.Resize(t.W, t.H)
 		}
-		rows, _ := m.emu.Snapshot()
+		var rows [][]byte
+		hdr := proto.TileHdr{ID: m.inst.ID, Cols: t.W, Full: true}
+		if m.scroll > 0 {
+			sbLen := m.emu.ScrollbackLen()
+			m.scroll = min(m.scroll, sbLen)
+			m.scrollSb = sbLen
+			rows = m.emu.RenderScrolled(m.scroll)
+			hdr.Scroll, hdr.ScrollLen = m.scroll, sbLen
+		} else {
+			rows, _ = m.emu.Snapshot()
+		}
 		m.emuMu.Unlock()
 		if curCols != t.W || curRows != t.H {
 			if st, _ := m.inst.State(); st == instance.Running {
 				_ = m.inst.Resize(t.W, t.H)
 			}
 		}
-		s.sendTile(c, m.inst.ID, t.W, len(rows), true, rowsToBatch(rows))
+		hdr.Rows = len(rows)
+		s.sendTile(c, hdr, rowsToBatch(rows))
 	}
+}
+
+// scrollOp moves the focused pane's scrollback view and ships the scrolled
+// grid as a full tile. Offset 0 is the live view.
+func (s *Server) scrollOp(c *conn, op proto.ScrollOp) error {
+	s.mu.Lock()
+	if s.attached != c {
+		s.mu.Unlock()
+		return fmt.Errorf("not attached")
+	}
+	w := s.windows[s.focusedWin]
+	if w == nil {
+		s.mu.Unlock()
+		return fmt.Errorf("no focused window")
+	}
+	m := s.instances[w.focusPane]
+	s.mu.Unlock()
+	if m == nil {
+		return fmt.Errorf("no focused pane")
+	}
+
+	amount := op.Amount
+	if amount <= 0 {
+		amount = 1
+	}
+
+	m.emuMu.Lock()
+	sbLen := m.emu.ScrollbackLen()
+	prev := m.scroll
+	switch op.Op {
+	case "up":
+		m.scroll += amount
+	case "down":
+		m.scroll -= amount
+	case "top":
+		m.scroll = sbLen
+	case "bottom", "reset":
+		m.scroll = 0
+	default:
+		m.emuMu.Unlock()
+		return fmt.Errorf("unknown scroll op %q", op.Op)
+	}
+	m.scroll = max(0, min(m.scroll, sbLen))
+	m.scrollSb = sbLen
+	changed := m.scroll != prev
+	if !changed && op.Op != "reset" {
+		m.emuMu.Unlock()
+		return nil
+	}
+	cols, _ := m.emu.Size()
+	var rows [][]byte
+	hdr := proto.TileHdr{ID: m.inst.ID, Cols: cols, Full: true}
+	if m.scroll > 0 {
+		rows = m.emu.RenderScrolled(m.scroll)
+		hdr.Scroll, hdr.ScrollLen = m.scroll, sbLen
+	} else {
+		rows, _ = m.emu.Snapshot()
+	}
+	m.emuMu.Unlock()
+
+	hdr.Rows = len(rows)
+	s.sendTile(c, hdr, rowsToBatch(rows))
+	return nil
 }
 
 func rowsToBatch(rows [][]byte) []proto.RowData {
@@ -279,10 +353,10 @@ func rowsToBatch(rows [][]byte) []proto.RowData {
 	return batch
 }
 
-func (s *Server) sendTile(c *conn, id string, cols, rows int, full bool, batch []proto.RowData) {
-	hdr, err := json.Marshal(proto.TileHdr{ID: id, Cols: cols, Rows: rows, Full: full})
+func (s *Server) sendTile(c *conn, hdr proto.TileHdr, batch []proto.RowData) {
+	raw, err := json.Marshal(hdr)
 	if err != nil {
 		return
 	}
-	c.send(proto.TTile, proto.EncodePreview(hdr, batch))
+	c.send(proto.TTile, proto.EncodePreview(raw, batch))
 }
