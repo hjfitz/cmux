@@ -1,0 +1,7 @@
+{
+  "uuid": "cmux@hjfitz.github.io",
+  "name": "cmux",
+  "description": "cmux Claude Code instance status in the top bar",
+  "shell-version": ["46"],
+  "url": "https://github.com/hjfitz/cmux"
+}

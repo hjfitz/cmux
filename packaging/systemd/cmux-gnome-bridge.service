@@ -1,0 +1,11 @@
+[Unit]
+Description=cmux GNOME D-Bus bridge
+After=graphical-session.target
+
+[Service]
+ExecStart=%h/.local/bin/cmux gnome-bridge
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=default.target

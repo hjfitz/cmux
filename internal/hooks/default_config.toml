@@ -1,0 +1,69 @@
+# cmux configuration — hooks run external commands on daemon events.
+#
+# Each [[hooks]] entry:
+#   name     - label used in logs
+#   events   - event types to match: instance.created, instance.status_changed,
+#              instance.exited, instance.removed, or the glob "instance.*"
+#   to/from  - optional status filters for status_changed:
+#              busy | waiting_input | idle | exited | crashed
+#   command  - argv (no shell unless you invoke one yourself). ${CMUX_*}
+#              placeholders are substituted into each element. The full event
+#              JSON also arrives on stdin.
+#   debounce - wait for the state to settle before firing; cancelled if the
+#              instance stops matching (stops waiting->busy->waiting spam)
+#   cooldown - minimum gap between fires per (hook, instance)
+#   timeout  - hook process killed after this (default "10s")
+#
+# Env available to commands: CMUX_EVENT, CMUX_SEQ, CMUX_INSTANCE_ID,
+# CMUX_INSTANCE_NAME, CMUX_CWD, CMUX_STATUS, CMUX_FROM, CMUX_WAITING_FOR,
+# CMUX_EXIT_CODE.
+
+# Desktop notification when an instance needs you. Uses notify-send's
+# --print-id/--replace-id so repeated alerts UPDATE one bubble per instance
+# instead of stacking (GNOME ignores the old x-canonical-* hints).
+[[hooks]]
+name     = "notify-waiting"
+events   = ["instance.status_changed"]
+to       = ["waiting_input"]
+debounce = "1500ms"
+cooldown = "20s"
+command  = ["sh", "-c", '''
+dir="${XDG_RUNTIME_DIR:-/tmp}/cmux"
+mkdir -p "$dir"
+idfile="$dir/notify-id.$CMUX_INSTANCE_ID"
+rid=$(cat "$idfile" 2>/dev/null || echo 0)
+notify-send -a cmux -u normal -p -r "$rid" \
+  "cmux: $CMUX_INSTANCE_NAME needs input" \
+  "waiting on: ${CMUX_WAITING_FOR:-input}  ($CMUX_CWD)" > "$idfile"
+''']
+
+# Sound alert for the same transition. canberra plays the active desktop
+# sound theme and respects the system "event sounds" toggle.
+# Theme-independent alternative:
+#   command = ["paplay", "/usr/share/sounds/freedesktop/stereo/message-new-instant.oga"]
+[[hooks]]
+name     = "sound-waiting"
+events   = ["instance.status_changed"]
+to       = ["waiting_input"]
+debounce = "1500ms"
+cooldown = "10s"
+command  = ["canberra-gtk-play", "-i", "message-new-instant", "-d", "cmux"]
+
+# Critical notification if an instance crashes.
+[[hooks]]
+name    = "notify-crashed"
+events  = ["instance.status_changed"]
+to      = ["crashed"]
+command = ["notify-send", "-a", "cmux", "-u", "critical",
+           "cmux: ${CMUX_INSTANCE_NAME} crashed",
+           "exit ${CMUX_EXIT_CODE} in ${CMUX_CWD}"]
+
+# --- examples (disabled) -----------------------------------------------------
+# Ding when a long task finishes (busy -> idle):
+# [[hooks]]
+# name     = "sound-done"
+# events   = ["instance.status_changed"]
+# from     = ["busy"]
+# to       = ["idle"]
+# cooldown = "30s"
+# command  = ["canberra-gtk-play", "-i", "complete", "-d", "cmux"]
